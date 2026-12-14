@@ -1,0 +1,10 @@
+schema_version = 2
+
+[soc]
+name = "sm8975"
+description = "Qualcomm SM8975 (Art and ArtP), offline descriptions"
+source_repository = "https://github.com/Logic-Studio/UniXNU-madrid"
+source_revision = "65bd9ac63e96f59d4fcdb01adb68fec0aa5258a7"
+
+[components]
+include = ["ArmDTPlatform", "ArmCpu"]
