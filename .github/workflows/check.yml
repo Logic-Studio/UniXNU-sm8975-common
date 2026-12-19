@@ -1,0 +1,13 @@
+name: SM8975 device trees
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y device-tree-compiler
+      - run: python3 tools/check.py

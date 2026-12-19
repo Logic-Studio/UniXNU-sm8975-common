@@ -1,0 +1,9 @@
+// Optional identity. Include after sm8975.dtsi only for a known revision.
+/ {
+    qcom,msm-id = <0x2c3 0x10000>;
+};
+
+&gpu {
+    compatible = "qcom,adreno-gpu-gen8-11-0", "qcom,kgsl-3d0";
+    qcom,chipid = <0x44051400>;
+};
