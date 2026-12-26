@@ -1,0 +1,121 @@
+// Only resources shared by the eight Art/ArtP base FDTs.
+// Madrid supplies the PHY compatible, board reset and regulator wiring.
+// No node below is an ADT export or a request to touch controller state.
+
+&gic {
+    // The vendor GIC uses one-cell child addresses and sizes. Express
+    // the ITS identity mapping explicitly for this two-cell SoC bus.
+    #address-cells = <1>;
+    #size-cells = <1>;
+    ranges = <0x17040000 0 0x17040000 0x20000>;
+
+    its: msi-controller@17040000 {
+        compatible = "arm,gic-v3-its";
+        reg = <0x17040000 0x20000>;
+        msi-controller;
+        #msi-cells = <1>;
+        status = "disabled";
+    };
+};
+
+/ {
+    // Fixed-clock placeholders in the stock tree, not link measurements.
+    ufs_rx0: clock-ufs-rx0 {
+        compatible = "fixed-clock";
+        #clock-cells = <0>;
+        clock-frequency = <1000>;
+        clock-output-names = "ufs_phy_rx_symbol_0_clk";
+        status = "disabled";
+    };
+
+    ufs_rx1: clock-ufs-rx1 {
+        compatible = "fixed-clock";
+        #clock-cells = <0>;
+        clock-frequency = <1000>;
+        clock-output-names = "ufs_phy_rx_symbol_1_clk";
+        status = "disabled";
+    };
+
+    ufs_tx0: clock-ufs-tx0 {
+        compatible = "fixed-clock";
+        #clock-cells = <0>;
+        clock-frequency = <1000>;
+        clock-output-names = "ufs_phy_tx_symbol_0_clk";
+        status = "disabled";
+    };
+};
+
+&{/soc} {
+    gcc: clock-controller@100000 {
+        compatible = "qcom,art-gcc", "syscon";
+        reg = <0 0x100000 0 0x1f4200>;
+        #clock-cells = <1>;
+        #reset-cells = <1>;
+        #power-domain-cells = <1>;
+        status = "disabled";
+    };
+
+    tcsrcc: clock-controller@3b13040 {
+        compatible = "qcom,art-tcsrcc", "syscon";
+        reg = <0 0x3b13040 0 0x4c>;
+        #clock-cells = <1>;
+        #reset-cells = <1>;
+        status = "disabled";
+    };
+
+    rsc@18900000 {
+        compatible = "qcom,rpmh-rsc";
+        reg = <0 0x18900000 0 0x10000>,
+              <0 0x18910000 0 0x10000>,
+              <0 0x18920000 0 0x10000>;
+        reg-names = "drv-0", "drv-1", "drv-2";
+        status = "disabled";
+
+        drv-2 {
+            qcom,drv-id = <2>;
+            status = "disabled";
+
+            rpmhcc: clock-controller {
+                compatible = "qcom,art-rpmh-clk";
+                #clock-cells = <1>;
+                status = "disabled";
+            };
+        };
+    };
+
+    ufs_phy: phy@1d80000 {
+        reg = <0 0x1d80000 0 0x4000>;
+        reg-names = "phy_mem";
+        #phy-cells = <0>;
+        lanes-per-direction = <2>;
+        power-domains = <&gcc 4>;
+        resets = <&ufs 0>;
+        clock-names = "ref_clk_src", "ref_aux_clk", "qref_clk",
+                      "rx_sym0_mux_clk", "rx_sym1_mux_clk", "tx_sym0_mux_clk",
+                      "rx_sym0_phy_clk", "rx_sym1_phy_clk", "tx_sym0_phy_clk";
+        clocks = <&rpmhcc 0>, <&gcc 0xae>, <&tcsrcc 2>,
+                 <&gcc 0xb2>, <&gcc 0xb4>, <&gcc 0xb6>,
+                 <&ufs_rx0>, <&ufs_rx1>, <&ufs_tx0>;
+        status = "disabled";
+    };
+};
+
+&ufs {
+    #reset-cells = <1>;
+    msi-parent = <&its 0x60>;
+    phys = <&ufs_phy>;
+    phy-names = "ufsphy";
+    lanes-per-direction = <2>;
+    power-domains = <&gcc 5>;
+    clock-names = "core_clk", "bus_aggr_clk", "iface_clk",
+                  "core_clk_unipro", "core_clk_ice", "ref_clk",
+                  "tx_lane0_sync_clk", "rx_lane0_sync_clk", "rx_lane1_sync_clk";
+    clocks = <&gcc 0xa8>, <&gcc 2>, <&gcc 0xa7>,
+             <&gcc 0xb7>, <&gcc 0xab>, <&rpmhcc 4>,
+             <&gcc 0xb5>, <&gcc 0xb1>, <&gcc 0xb3>;
+    dma-coherent;
+};
+
+&apps_smmu {
+    dma-coherent;
+};
