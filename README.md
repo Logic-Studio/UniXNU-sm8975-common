@@ -14,3 +14,18 @@ The common include describes eight CPU affinities, PSCI, the 19.2 MHz timer, GIC
 Include sm8975.dtsi first. Select at most one revision after identifying the running hardware. Keep the generic tree for unknown revisions. Controller addresses are physical reg cells from [Madrid hardware evidence](https://github.com/Logic-Studio/UniXNU-madrid/tree/65bd9ac63e96f59d4fcdb01adb68fec0aa5258a7/evidence). Additional I²C and SPMI bus resources were compared across the eight merged FDTs. The tree is a projection for UniXNU, without Linux clock, power and pin initialization. No direct register access is implemented.
 
 Run `python3 tools/check.py` with Python 3.12 and dtc on PATH. The [Madrid port](https://github.com/Logic-Studio/UniXNU-madrid) additionally checks the compiled resources and the upstream ADT conversion. See [SoC support](https://unixnu.com/porting/soc-support).
+
+## UFS resources
+
+The [UniXNU UFS inventory](https://unixnu.com/porting/ufs#hardware-inventory) starts with the platform description. The resource values in `sm8975-ufs.dtsi` were compared with the four Art and ArtP base DTBs in each of two [Madrid firmware sets](https://github.com/Logic-Studio/UniXNU-madrid/blob/2fafaf9cacec47562539fab3d05441eecd2258cd/evidence/firmware.json). The comparison uses base DTBs before any board overlay. It resolves each phandle to its provider and preserves the order of clock names and arguments.
+
+| Stock resource | Shared description |
+| --- | --- |
+| Host and PHY | `ufshc@1d84000` with std, MCQ and ICE windows, `ufsphy_mem@1d80000` as `phy@1d80000`, two lanes per direction |
+| Clock and power | GCC, TCSR, RPMh driver 2 and three fixed symbol clock placeholders. The 1000 Hz entries are stock declarations. Actual link rates are unknown. |
+| DMA | Coherent host and apps SMMU, IOMMU cells `0x60 0`. No physical reservation is inferred from an IOVA. |
+| Interrupts | GIC extended SPI index `0x149`, flags 4. The separate ITS device ID is `0x60`. The GIC child mapping covers only the ITS identity window. |
+
+Both clock lists have nine entries. The PHY reset originates at the host. A board must describe its own controller reset, PHY compatible, pin and regulator wiring. All added nodes are disabled and excluded from the ADT. The inventory does not establish a running link, completed reads or root authentication.
+
+The check uses the libfdt library shipped with dtc. CI compares 65 normalized fields against the digest shared by the eight original bases. To compare the individual fields directly, pass local base files to `python3 tools/check.py --base <base0.dtb> <base1.dtb> ...`. Verify the input hashes with the firmware evidence first. No target connection or firmware download is required for the regular check.
