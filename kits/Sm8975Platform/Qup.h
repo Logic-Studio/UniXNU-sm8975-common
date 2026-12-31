@@ -36,8 +36,8 @@ bool sm8975_qup4_on(struct Sm8975Qup4 *qup, unsigned engine);
 bool sm8975_qup4_off(struct Sm8975Qup4 *qup, unsigned engine);
 
 // Read the frequency levels prepared by the firmware and select one for a bus
-// rate. The ceiling follows from the CX vote: 60 MHz at level 56, 75 MHz at 64
-// and 120 MHz at 128. Nothing is written.
+// rate. The ceiling follows from the lower of the CX and MX votes: 60 MHz at
+// level 56, 75 MHz at 64 and 120 MHz at 128. Nothing is written.
 bool sm8975_qup4_rate(const struct Sm8975Qup4 *qup, unsigned engine, uint32_t serial_hz, uint32_t ceiling_hz,
                       unsigned oversampling, struct Sm8975QupRate *out);
 
