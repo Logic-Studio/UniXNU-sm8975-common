@@ -1,15 +1,11 @@
 """Run the RSC kit against a simulated controller that rejects illegal register sequences."""
-from pathlib import Path
 import random
-import subprocess
-import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / "kits/Sm8975Platform"
+from bridge import ONES, Bridge, Violation
+
 OK, ARGUMENT, UNSUPPORTED, BUSY, FAULT, UNKNOWN = range(6)
 POLLS = 6
-ONES = 0xffffffff
 ACTIVE, TRIGGER = 1 << 16, 1 << 24
 DONE = 1 << 16 | 1 << 8
 # The main touch IO rail at 1.8 V in automatic mode, from the vote encoder.
@@ -21,10 +17,6 @@ CX = [(0x30010, 3)]
 
 def same(a, b):
     return a == b or a >> 16 & 7 == 4 and a >> 4 & 0xffff == b >> 4 & 0xffff
-
-
-class Violation(Exception):
-    pass
 
 
 class Set:
@@ -172,53 +164,22 @@ class Device:
         s.delay, s.skip, s.wait_ticks = self.delay, self.skip, self.delay
 
 
-class Rsc(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        folder = tempfile.TemporaryDirectory()
-        cls.addClassCleanup(folder.cleanup)
-        cls.exe = Path(folder.name) / "rsc"
-        subprocess.run(["clang", "-std=c11", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-fno-omit-frame-pointer",
-                        "-fsanitize=address,undefined", "-fno-sanitize-recover=all", f"-I{KIT}",
-                        KIT / "Rsc.c", ROOT / "tests/rsc.c", "-o", cls.exe], check=True)
+class Rsc(Bridge):
+    source, harness = "Rsc.c", "rsc.c"
 
     def attach(self, device, polls=POLLS, expected=OK):
-        self.device = device
-        self.kit = subprocess.Popen([self.exe], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        self.addCleanup(self.detach, self.kit)
-        self.assertEqual(self.call(f"o {polls:x}"), expected)
+        self.start(device)
+        self.assertEqual(self.call("o", polls), [expected])
         self.assertEqual(device.writes, 0)
         return device
-
-    def detach(self, kit):
-        _, errors = kit.communicate()
-        self.assertEqual((kit.returncode, errors.decode()), (0, ""))
-
-    def call(self, line):
-        self.kit.stdin.write(line.encode() + b"\n")
-        self.kit.stdin.flush()
-        while True:
-            words = self.kit.stdout.readline().split()
-            if not words:
-                self.fail(self.kit.stderr.read().decode())
-            if words[0] == b"=":
-                return int(words[1], 16)
-            values = [int(w, 16) for w in words[1:]]
-            if words[0] == b"r":
-                self.kit.stdin.write(b"%x\n" % self.device.read(*values))
-                self.kit.stdin.flush()
-            elif words[0] == b"w":
-                self.device.write(*values)
-            else:
-                self.device.tick()
 
     def vote(self, commands, count=None):
         """Every result must agree with what the device saw during the call."""
         device = self.device
         triggers, applied = len(device.triggers), len(device.log)
         owner = [bool(s.running) for s in device.sets]
-        status = self.call(" ".join([f"v {len(commands) if count is None else count:x} {len(commands):x}",
-                                     *(f"{a:x} {v:x}" for a, v in commands)]))
+        status, = self.call("v", len(commands) if count is None else count, len(commands),
+                            *(number for command in commands for number in command))
         sent = device.triggers[triggers:]
         self.assertEqual(sent, [list(commands)] if status in (OK, UNKNOWN) else [])
         if status == OK:
@@ -234,7 +195,7 @@ class Rsc(unittest.TestCase):
         for version in range(256):
             self.device = Device(version=version)
             known = version in (3, 4)
-            self.assertEqual(self.call(f"o {POLLS:x}"), OK if known else UNSUPPORTED)
+            self.assertEqual(self.call("o", POLLS), [OK if known else UNSUPPORTED])
             # A failed identification leaves the controller closed.
             self.assertEqual(self.vote(L10B_OFF), OK if known else ARGUMENT)
             self.assertEqual(bool(self.device.writes), known)

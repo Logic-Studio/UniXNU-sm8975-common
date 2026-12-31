@@ -16,47 +16,24 @@ enum {
 // SENT covers every set from its trigger until its acknowledgement.
 enum { FREE, SENT, BROKEN };
 
-static uint32_t get(const struct Sm8975Rsc *r, uint32_t offset)
-{
-    return r->io.read32(r->io.context, offset);
-}
-
-static void put(const struct Sm8975Rsc *r, uint32_t offset, uint32_t value)
-{
-    r->io.write32(r->io.context, offset, value);
-}
-
-static bool reaches(const struct Sm8975Rsc *r, uint32_t offset, uint32_t mask, uint32_t want)
-{
-    for (uint32_t i = 0;; ++i) {
-        if ((get(r, offset) & mask) == want) return true;
-        if (i == r->io.polls) return false;
-        r->io.pause(r->io.context);
-    }
-}
-
-static bool set(const struct Sm8975Rsc *r, uint32_t offset, uint32_t value)
-{
-    put(r, offset, value);
-    return reaches(r, offset, UINT32_MAX, value);
-}
-
 // An unclocked or unmapped block reads as all ones and proves nothing.
 static bool idle(const struct Sm8975Rsc *r, unsigned slot)
 {
+    const struct Sm8975Io *io = &r->io;
     for (uint32_t i = 0;; ++i) {
-        const uint32_t value = get(r, IDLE + SET_BYTES*slot);
+        const uint32_t value = sm8975_get(io, IDLE + SET_BYTES*slot);
         if (value && value != UINT32_MAX) return true;
-        if (i == r->io.polls) return false;
-        r->io.pause(r->io.context);
+        if (i == io->polls) return false;
+        io->pause(io->context);
     }
 }
 
 static bool acknowledged(const struct Sm8975Rsc *r, unsigned slot)
 {
-    if (!(get(r, IRQ_STATUS) & 1u << slot)) return false;
+    const struct Sm8975Io *io = &r->io;
+    if (!(sm8975_get(io, IRQ_STATUS) & 1u << slot)) return false;
     for (unsigned i = 0; i < r->slots[slot].count; ++i) {
-        const uint32_t value = get(r, RESULT + SET_BYTES*slot + COMMAND_BYTES*i);
+        const uint32_t value = sm8975_get(io, RESULT + SET_BYTES*slot + COMMAND_BYTES*i);
         if (value == UINT32_MAX || (value & RESULT_DONE) != RESULT_DONE) return false;
     }
     return true;
@@ -66,23 +43,27 @@ static bool acknowledged(const struct Sm8975Rsc *r, unsigned slot)
 // completion after a low power state.
 static bool quiesce(const struct Sm8975Rsc *r, unsigned slot)
 {
-    const uint32_t base = SET_BYTES*slot, control = get(r, CONTROL + base) & ~(uint32_t)CONTROL_TRIGGER;
-    if (!set(r, CONTROL + base, control) || !set(r, CONTROL + base, control & ~(uint32_t)CONTROL_ACTIVE) ||
-        !set(r, ENABLE + base, 0) || !set(r, WAIT + base, 0)) return false;
-    put(r, IRQ_CLEAR, 1u << slot);
-    return reaches(r, IRQ_STATUS, 1u << slot, 0);
+    const struct Sm8975Io *io = &r->io;
+    const uint32_t base = SET_BYTES*slot, control = sm8975_get(io, CONTROL + base) & ~(uint32_t)CONTROL_TRIGGER;
+    if (!sm8975_set(io, CONTROL + base, control) ||
+        !sm8975_set(io, CONTROL + base, control & ~(uint32_t)CONTROL_ACTIVE) ||
+        !sm8975_set(io, ENABLE + base, 0) || !sm8975_set(io, WAIT + base, 0)) return false;
+    sm8975_put(io, IRQ_CLEAR, 1u << slot);
+    return sm8975_reaches(io, IRQ_STATUS, 1u << slot, 0);
 }
 
 static bool program(const struct Sm8975Rsc *r, unsigned slot, const struct Sm8975Command *commands, unsigned count)
 {
+    const struct Sm8975Io *io = &r->io;
     const uint32_t base = SET_BYTES*slot, mask = (1u << count) - 1;
-    if (!quiesce(r, slot) || !set(r, IRQ_ENABLE, get(r, IRQ_ENABLE) | 1u << slot)) return false;
+    if (!quiesce(r, slot) || !sm8975_set(io, IRQ_ENABLE, sm8975_get(io, IRQ_ENABLE) | 1u << slot)) return false;
     for (unsigned i = 0; i < count; ++i) {
         const uint32_t at = base + COMMAND_BYTES*i;
-        if (!set(r, MESSAGE + at, MESSAGE_WRITE) || !set(r, ADDRESS + at, commands[i].address) ||
-            !set(r, DATA + at, commands[i].value)) return false;
+        if (!sm8975_set(io, MESSAGE + at, MESSAGE_WRITE) || !sm8975_set(io, ADDRESS + at, commands[i].address) ||
+            !sm8975_set(io, DATA + at, commands[i].value)) return false;
     }
-    return set(r, WAIT + base, mask) && set(r, ENABLE + base, mask) && set(r, CONTROL + base, CONTROL_ACTIVE);
+    return sm8975_set(io, WAIT + base, mask) && sm8975_set(io, ENABLE + base, mask) &&
+           sm8975_set(io, CONTROL + base, CONTROL_ACTIVE);
 }
 
 static unsigned kind(uint32_t address) { return (address >> 16) & 7; }
@@ -93,29 +74,24 @@ static bool same_resource(uint32_t a, uint32_t b)
     return a == b || (kind(a) == SM8975_VRM && !((a ^ b) & 0xffff0));
 }
 
-enum Sm8975RscStatus sm8975_rsc_open(struct Sm8975Rsc *r, const struct Sm8975RscIo *io)
+enum Sm8975RscStatus sm8975_rsc_open(struct Sm8975Rsc *r, const struct Sm8975Io *io)
 {
-    if (!r || !io || !io->read32 || !io->write32 || !io->pause || !io->polls)
-        return SM8975_RSC_ARGUMENT;
+    if (!r) return SM8975_RSC_ARGUMENT;
     r->commands = 0;
-    const uint32_t version = (io->read32(io->context, DRV_ID) >> 16) & 0xff;
+    if (!sm8975_io_bind(&r->io, io)) return SM8975_RSC_ARGUMENT;
+    const uint32_t version = (sm8975_get(&r->io, DRV_ID) >> 16) & 0xff;
     if (version != 3 && version != 4) return SM8975_RSC_UNSUPPORTED;
-    const uint32_t config = io->read32(io->context, DRV_CONFIG);
+    const uint32_t config = sm8975_get(&r->io, DRV_CONFIG);
     const unsigned sets = (config >> 12) & 0x3f, commands = config >> 27;
     if (sets < DRV_SETS || sets > 32 || commands < SM8975_VRM_COMMANDS || commands > SM8975_RSC_COMMANDS)
         return SM8975_RSC_UNSUPPORTED;
-    // Assigned one by one because a structure copy may call memcpy.
-    r->io.context = io->context;
-    r->io.read32 = io->read32;
-    r->io.write32 = io->write32;
-    r->io.pause = io->pause;
-    r->io.polls = io->polls;
     for (unsigned s = 0; s < SM8975_RSC_SLOTS; ++s) r->slots[s].state = FREE;
     r->commands = commands;
     return SM8975_RSC_OK;
 }
 
-enum Sm8975RscStatus sm8975_rsc_vote(struct Sm8975Rsc *r, const struct Sm8975Command *commands, unsigned count)
+enum Sm8975RscStatus sm8975_rsc_vote(struct Sm8975Rsc *r, const struct Sm8975Command *commands,
+                                     unsigned count)
 {
     if (!r || !r->commands || !commands || !count || count > r->commands) return SM8975_RSC_ARGUMENT;
     for (unsigned i = 0; i < count; ++i) {
@@ -150,8 +126,8 @@ enum Sm8975RscStatus sm8975_rsc_vote(struct Sm8975Rsc *r, const struct Sm8975Com
     r->slots[slot].state = SENT;
     r->slots[slot].count = count;
     for (unsigned i = 0; i < count; ++i) r->slots[slot].address[i] = commands[i].address;
-    put(r, CONTROL + SET_BYTES*slot, CONTROL_ACTIVE | CONTROL_TRIGGER);
-    if (!reaches(r, IRQ_STATUS, 1u << slot, 1u << slot) || !acknowledged(r, slot)) return SM8975_RSC_UNKNOWN;
+    sm8975_put(&r->io, CONTROL + SET_BYTES*slot, CONTROL_ACTIVE | CONTROL_TRIGGER);
+    if (!sm8975_reaches(&r->io, IRQ_STATUS, 1u << slot, 1u << slot) || !acknowledged(r, slot)) return SM8975_RSC_UNKNOWN;
     r->slots[slot].state = quiesce(r, slot) ? FREE : BROKEN;
     return SM8975_RSC_OK;
 }

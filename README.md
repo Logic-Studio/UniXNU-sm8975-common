@@ -59,4 +59,4 @@ The register layout and the 3 active, 2 sleep, 2 wake and 1 fast path split come
 
 ## Kit tests
 
-Run `python3 -m unittest discover -s tests -v` with Clang and LLVM on PATH. The host builds use ASan and UBSan. The transport runs against a simulated controller that rejects illegal register sequences. The arm64e objects must have no undefined symbols. No vote has been sent to hardware.
+Run `python3 -m unittest discover -s tests -v` with Clang and LLVM on PATH. The host builds use ASan and UBSan. The register kits run against simulated hardware that rejects illegal accesses and sequences. The arm64e objects must have no undefined symbols. No vote has been sent to hardware.
