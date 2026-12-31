@@ -41,10 +41,12 @@ static inline void sm8975_put(const struct Sm8975Io *io, uint32_t offset, uint32
     io->write32(io->context, offset, value);
 }
 
+// An unclocked or unmapped block reads as all ones and never matches.
 static inline bool sm8975_reaches(const struct Sm8975Io *io, uint32_t offset, uint32_t mask, uint32_t want)
 {
     for (uint32_t i = 0;; ++i) {
-        if ((sm8975_get(io, offset) & mask) == want) return true;
+        const uint32_t value = sm8975_get(io, offset);
+        if (value != UINT32_MAX && (value & mask) == want) return true;
         if (i == io->polls) return false;
         io->pause(io->context);
     }

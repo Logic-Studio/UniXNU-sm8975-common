@@ -44,8 +44,9 @@ static bool acknowledged(const struct Sm8975Rsc *r, unsigned slot)
 static bool quiesce(const struct Sm8975Rsc *r, unsigned slot)
 {
     const struct Sm8975Io *io = &r->io;
-    const uint32_t base = SET_BYTES*slot, control = sm8975_get(io, CONTROL + base) & ~(uint32_t)CONTROL_TRIGGER;
-    if (!sm8975_set(io, CONTROL + base, control) ||
+    const uint32_t base = SET_BYTES*slot, before = sm8975_get(io, CONTROL + base);
+    const uint32_t control = before & ~(uint32_t)CONTROL_TRIGGER;
+    if (before == UINT32_MAX || !sm8975_set(io, CONTROL + base, control) ||
         !sm8975_set(io, CONTROL + base, control & ~(uint32_t)CONTROL_ACTIVE) ||
         !sm8975_set(io, ENABLE + base, 0) || !sm8975_set(io, WAIT + base, 0)) return false;
     sm8975_put(io, IRQ_CLEAR, 1u << slot);
@@ -56,7 +57,9 @@ static bool program(const struct Sm8975Rsc *r, unsigned slot, const struct Sm897
 {
     const struct Sm8975Io *io = &r->io;
     const uint32_t base = SET_BYTES*slot, mask = (1u << count) - 1;
-    if (!quiesce(r, slot) || !sm8975_set(io, IRQ_ENABLE, sm8975_get(io, IRQ_ENABLE) | 1u << slot)) return false;
+    const uint32_t enabled = sm8975_get(io, IRQ_ENABLE);
+    // Writing back a failed read would enable the interrupts of other owners.
+    if (enabled == UINT32_MAX || !quiesce(r, slot) || !sm8975_set(io, IRQ_ENABLE, enabled | 1u << slot)) return false;
     for (unsigned i = 0; i < count; ++i) {
         const uint32_t at = base + COMMAND_BYTES*i;
         if (!sm8975_set(io, MESSAGE + at, MESSAGE_WRITE) || !sm8975_set(io, ADDRESS + at, commands[i].address) ||
@@ -127,7 +130,8 @@ enum Sm8975RscStatus sm8975_rsc_vote(struct Sm8975Rsc *r, const struct Sm8975Com
     r->slots[slot].count = count;
     for (unsigned i = 0; i < count; ++i) r->slots[slot].address[i] = commands[i].address;
     sm8975_put(&r->io, CONTROL + SET_BYTES*slot, CONTROL_ACTIVE | CONTROL_TRIGGER);
-    if (!sm8975_reaches(&r->io, IRQ_STATUS, 1u << slot, 1u << slot) || !acknowledged(r, slot)) return SM8975_RSC_UNKNOWN;
+    if (!sm8975_reaches(&r->io, IRQ_STATUS, 1u << slot, 1u << slot) || !acknowledged(r, slot))
+        return SM8975_RSC_UNKNOWN;
     r->slots[slot].state = quiesce(r, slot) ? FREE : BROKEN;
     return SM8975_RSC_OK;
 }

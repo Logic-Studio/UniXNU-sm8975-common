@@ -79,4 +79,4 @@ This path needs no GDSC. The [SM8975 clock driver](https://github.com/OnePlusOSS
 
 ## Kit tests
 
-Run `python3 -m unittest discover -s tests -v` with Clang and LLVM on PATH. The host builds use ASan and UBSan. The register kits run against simulated hardware that rejects illegal accesses and sequences. The arm64e objects must have no undefined symbols. No vote has been sent to hardware.
+Run `python3 -m unittest discover -s tests -v` on Linux with Clang and LLVM on PATH. The host builds use ASan and UBSan. The register kits run against simulated hardware that rejects illegal accesses and sequences. The arm64e objects must have no undefined symbols. No vote has been sent to hardware.

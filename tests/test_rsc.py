@@ -404,6 +404,44 @@ class Rsc(Bridge):
             self.assertGreater(seen[status], 20, seen)
         self.assertEqual(seen[ARGUMENT] + seen[UNSUPPORTED], 0)
 
+    def test_unreadable_result(self):
+        """The status bit alone does not prove that a command was accepted."""
+        device = self.attach(Device())
+        original = device.read
+        results = {0xd00 + 0x2a0*s + 0x40 + 24*c for s in range(3) for c in range(16)}
+        device.read = lambda offset: ONES if offset in results else original(offset)
+        self.assertEqual(self.vote(CX), UNKNOWN)
+
+    def test_single_bad_read(self):
+        """Damage each read of a vote once."""
+        results = set()
+        for command in (CX, L10B_ON):
+            for bad in range(200):
+                device = self.attach(Device())
+                original, reads = device.read, [0]
+
+                def read(offset, bad=bad, original=original, reads=reads):
+                    reads[0] += 1
+                    value = original(offset)
+                    return ONES if reads[0] == bad + 1 else value
+                device.read = read
+                status = self.vote(command)
+                results.add(status)
+                if status == OK:
+                    self.assertEqual(device.applied, command)
+                elif status != UNKNOWN:
+                    self.assertEqual(device.applied, [])
+                if reads[0] <= bad:
+                    break
+                # The controller stays usable.
+                device.read = original
+                device.drain()
+                self.assertEqual(self.vote(command), OK, bad)
+                self.assertEqual(device.irq_enable & ~7, 0xe0)
+            else:
+                self.fail("the vote never ended")
+        self.assertIn(FAULT, results)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -230,6 +230,19 @@ class TlmmTest(Bridge):
             self.assertEqual(self.call(*request), [0, 0])
         self.assertEqual(device.writes, 0)
 
+    def test_bus_lost_during_a_write(self):
+        """All ones read back must not pass for a high level."""
+        device = self.attach()
+        self.assertEqual(self.set(RESET, 0, 2, NONE, LOW), 1)
+        original = device.write
+
+        def dying(offset, value):
+            device.dead = True
+            original(offset, value)
+        device.write = dying
+        self.assertEqual(self.call("w", RESET, 1), [0, 0])
+        self.assertEqual(device.pins[RESET].pads[-1], 0)
+
     def test_random_sequences(self):
         rng = random.Random(226)
         device = self.attach()
