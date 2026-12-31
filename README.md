@@ -43,7 +43,7 @@ The database layout, register offsets and mode numbers were checked against the 
 
 ## RPMh vote transport
 
-`kits/Sm8975Platform/Rsc.c` sends one ordered request at a time through the three active command sets of the application RSC (DRV 2) and waits for every acknowledgement. The owner supplies register access, a pause and a poll limit, and serializes the calls. Nothing in this repository calls it yet and neither kit is listed in `soc.toml`.
+`kits/Sm8975Platform/Rsc.c` sends one ordered request at a time through the three active command sets of the application RSC (DRV 2) and waits for every acknowledgement. The owner supplies register access, a pause and a poll limit, and serializes the calls. Nothing in this repository calls the kits yet and none is listed in `soc.toml`.
 
 | Result | Meaning |
 | --- | --- |
@@ -57,6 +57,17 @@ The database layout, register offsets and mode numbers were checked against the 
 - Opening accepts major versions 3 and 4 with at least eight command sets. It does not write any register. Sleep, wake and fast path sets are never touched.
 
 The register layout and the 3 active, 2 sleep, 2 wake and 1 fast path split come from the public [SM8975 device tree](https://github.com/OnePlusOSS/android_kernel_modules_and_devicetree_oneplus_sm8975) and kernel source. Upstream Linux documents that [version 4 keeps the version 3 offsets](https://github.com/torvalds/linux/commit/84684c57c9cd) and that [the trigger must be cleared after completion](https://github.com/torvalds/linux/commit/f87412d18edb). Neither the version nor the split has been read from a Madrid device or its firmware.
+
+## QUP wrapper 4 clocks
+
+`kits/Sm8975Platform/Qup.c` controls the clocks of the two serial engines at `0x1a80000` and `0x1a84000`. Send the `QUP4` bandwidth vote first because it feeds the core clocks.
+
+- Turning an engine on sets five votes in GCC register `0x52018` and succeeds only when every clock reports running. Hardware gated bus clocks are accepted while their vote holds. A failure withdraws the votes of that call.
+- The wrapper clocks stay on until neither engine uses them. Votes already set by the firmware and votes of other wrappers are never cleared.
+- The root clock is not reprogrammed. The kit reads the eight levels prepared by the firmware and returns the selector for the fastest bus rate within the request. It fails if level control is off, and it skips a level with an unknown source.
+- The caller passes the source clock ceiling for its CX vote: 60 MHz at level 56, 75 MHz at 64 and 120 MHz at 128.
+
+This path needs no GDSC. The [SM8975 clock driver](https://github.com/OnePlusOSS/android_kernel_oneplus_sm8975/blob/oneplus/sm8975_c_17.0_oneplus_16/drivers/clk/qcom/gcc-art.c) defines them only for PCIe, UFS and USB. The offsets for the first engine match the SM8850P values used by the [Iceland touch driver](https://github.com/UniXNU/UniXNU-iceland/blob/main/package/touch/IcelandTouchBoard.h). They have not been compared with Madrid firmware.
 
 ## Kit tests
 
