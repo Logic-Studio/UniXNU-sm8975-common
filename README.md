@@ -32,10 +32,31 @@ The check uses the libfdt library shipped with dtc. CI compares 65 normalized fi
 
 ## RPMh vote encoding
 
-`kits/Sm8975Platform/Rpmh.c` looks up a named resource in a copy of the AOP command database and encodes regulator votes. It has no register access, no allocation and no board data. Nothing in this repository calls it yet and it is not listed in `soc.toml`. The next layer has to own the RSC, submit each result as one ordered request and handle completion.
+`kits/Sm8975Platform/Rpmh.c` looks up a named resource in a copy of the AOP command database and encodes regulator votes. It has no register access, no allocation and no board data. Submit each result as one ordered request.
 
 - A lookup fails on a truncated table, a repeated name, a misaligned address, an address that disagrees with its slave record or an ambiguous ARC level list.
 - A voltage outside the board limits is refused. Enabling sends voltage, then mode, then enable. Boards must supply the limits and the regulator family for each rail.
 - An ARC request selects the lowest sufficient level. It fails above the highest listed level instead of lowering the request.
 
-The database layout, register offsets and mode numbers were checked against the public [SM8975 kernel source](https://github.com/OnePlusOSS/android_kernel_oneplus_sm8975/tree/oneplus/sm8975_c_17.0_oneplus_16). The implementation is independent. Run `python3 tests/test_rpmh.py -v` with Clang and LLVM on PATH. It compares the kit with a separate Python model on synthetic databases under ASan and UBSan, then cross-compiles the arm64e object. No vote has been sent to hardware.
+The database layout, register offsets and mode numbers were checked against the public [SM8975 kernel source](https://github.com/OnePlusOSS/android_kernel_oneplus_sm8975/tree/oneplus/sm8975_c_17.0_oneplus_16). The implementation is independent. The tests compare the kit with a separate Python model on synthetic databases.
+
+## RPMh vote transport
+
+`kits/Sm8975Platform/Rsc.c` sends one ordered request at a time through the three active command sets of the application RSC (DRV 2) and waits for every acknowledgement. The owner supplies register access, a pause and a poll limit, and serializes the calls. Nothing in this repository calls it yet and neither kit is listed in `soc.toml`.
+
+| Result | Meaning |
+| --- | --- |
+| `OK` | The completion bit is set and every command reports issued and completed. |
+| `ARGUMENT`, `BUSY`, `FAULT` | The request was not sent. A set that refuses register writes is retired. |
+| `UNKNOWN` | The request was sent without full acknowledgement. Any part may have taken effect or may still do so. |
+
+- After `UNKNOWN` the set is left untouched and stays reserved. Further votes for the same resource return `BUSY`, including votes for another register of the same regulator. Other resources can use the remaining sets.
+- A late acknowledgement releases the set and its resources at the next call. The earlier result stays unknown, so the caller must send the wanted state again.
+- An active set that is busy without a request from this owner blocks all votes, because another agent is driving the controller.
+- Opening accepts major versions 3 and 4 with at least eight command sets. It does not write any register. Sleep, wake and fast path sets are never touched.
+
+The register layout and the 3 active, 2 sleep, 2 wake and 1 fast path split come from the public [SM8975 device tree](https://github.com/OnePlusOSS/android_kernel_modules_and_devicetree_oneplus_sm8975) and kernel source. Upstream Linux documents that [version 4 keeps the version 3 offsets](https://github.com/torvalds/linux/commit/84684c57c9cd) and that [the trigger must be cleared after completion](https://github.com/torvalds/linux/commit/f87412d18edb). Neither the version nor the split has been read from a Madrid device or its firmware.
+
+## Kit tests
+
+Run `python3 -m unittest discover -s tests -v` with Clang and LLVM on PATH. The host builds use ASan and UBSan. The transport runs against a simulated controller that rejects illegal register sequences. The arm64e objects must have no undefined symbols. No vote has been sent to hardware.

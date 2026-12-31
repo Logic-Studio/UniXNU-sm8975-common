@@ -237,12 +237,15 @@ class Rpmh(unittest.TestCase):
         self.assertGreater(sum(line != "0" for line in self.replay(cases)), 50)
 
     def test_kernel_object(self):
-        target = self.out / "Rpmh.o"
-        subprocess.run(["clang", "-target", "arm64e-apple-ios27.0", "-Oz", "-mkernel", "-ffreestanding",
-                        "-mgeneral-regs-only", "-fno-common", "-Wall", "-Wextra", "-Werror", "-c", KIT / "Rpmh.c",
-                        "-o", target], check=True)
-        undefined = subprocess.run(["llvm-nm", "-u", target], capture_output=True, text=True, check=True)
-        self.assertEqual(undefined.stdout.strip(), "")
+        sources = sorted(KIT.glob("*.c"))
+        self.assertGreater(len(sources), 1)
+        for source in sources:
+            target = self.out / f"{source.stem}.o"
+            subprocess.run(["clang", "-target", "arm64e-apple-ios27.0", "-Oz", "-mkernel", "-ffreestanding",
+                            "-mgeneral-regs-only", "-fno-common", "-Wall", "-Wextra", "-Werror", "-c", source,
+                            "-o", target], check=True)
+            undefined = subprocess.run(["llvm-nm", "-u", target], capture_output=True, text=True, check=True)
+            self.assertEqual(undefined.stdout.strip(), "", source.name)
 
 
 if __name__ == "__main__":
