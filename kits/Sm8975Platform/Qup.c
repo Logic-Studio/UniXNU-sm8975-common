@@ -53,7 +53,9 @@ bool sm8975_qup4_on(struct Sm8975Qup4 *q, unsigned engine)
         q->active |= 1u << engine;
         return true;
     }
-    sm8975_put(io, VOTES, before);
+    // Remember votes that cannot be withdrawn now. They must not pass for
+    // firmware votes later.
+    if (!sm8975_set(io, VOTES, before)) q->added |= wanted & ~before;
     return false;
 }
 

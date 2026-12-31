@@ -224,6 +224,21 @@ class Qup(Bridge):
             self.assertEqual(self.on(int(bit == 27)), 0)
             self.assertEqual(device.votes, 0)
 
+    def test_failure_that_cannot_be_undone(self):
+        for engine in (0, 1):
+            device = self.attach(1 << 3)
+            original = device.read
+            # The bus dies once the votes have reached the register.
+            def dying(at):
+                device.dead = device.dead or bool(device.writes)
+                return ONES if device.dead else original(at)
+            device.read = dying
+            self.assertEqual((self.on(engine), self.off(engine)), (0, 0))
+            self.assertEqual(device.votes, 1 << 3 | WRAPPER | 1 << 26 + engine)
+            device.read, device.dead = original, False
+            self.assertEqual(self.off(engine), 1)
+            self.assertEqual(device.votes, 1 << 3)
+
     def test_votes_that_do_not_stick(self):
         device = self.attach()
         device.stuck = True
