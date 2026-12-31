@@ -29,3 +29,13 @@ The [UniXNU UFS inventory](https://unixnu.com/porting/ufs#hardware-inventory) st
 Both clock lists have nine entries. The PHY reset originates at the host. A board must describe its own controller reset, PHY compatible, pin and regulator wiring. All added nodes are disabled and excluded from the ADT. The inventory does not establish a running link, completed reads or root authentication.
 
 The check uses the libfdt library shipped with dtc. CI compares 65 normalized fields against the digest shared by the eight original bases. To compare the individual fields directly, pass local base files to `python3 tools/check.py --base <base0.dtb> <base1.dtb> ...`. Verify the input hashes with the firmware evidence first. No target connection or firmware download is required for the regular check.
+
+## RPMh vote encoding
+
+`kits/Sm8975Platform/Rpmh.c` looks up a named resource in a copy of the AOP command database and encodes regulator votes. It has no register access, no allocation and no board data. Nothing in this repository calls it yet and it is not listed in `soc.toml`. The next layer has to own the RSC, submit each result as one ordered request and handle completion.
+
+- A lookup fails on a truncated table, a repeated name, a misaligned address, an address that disagrees with its slave record or an ambiguous ARC level list.
+- A voltage outside the board limits is refused. Enabling sends voltage, then mode, then enable. Boards must supply the limits and the regulator family for each rail.
+- An ARC request selects the lowest sufficient level. It fails above the highest listed level instead of lowering the request.
+
+The database layout, register offsets and mode numbers were checked against the public [SM8975 kernel source](https://github.com/OnePlusOSS/android_kernel_oneplus_sm8975/tree/oneplus/sm8975_c_17.0_oneplus_16). The implementation is independent. Run `python3 tests/test_rpmh.py -v` with Clang and LLVM on PATH. It compares the kit with a separate Python model on synthetic databases under ASan and UBSan, then cross-compiles the arm64e object. No vote has been sent to hardware.
