@@ -7,7 +7,8 @@
 enum {
     MAGIC = 0x0c0330db, HEADER_BYTES = 144, SLAVES = 8, SLAVE_BYTES = 16,
     ENTRY_BYTES = 24, NAME_BYTES = 8,
-    VRM_VOLTAGE = 0, VRM_ENABLE = 4, VRM_MODE = 8, VRM_MAX_MILLIVOLTS = 8191
+    VRM_VOLTAGE = 0, VRM_ENABLE = 4, VRM_MODE = 8, VRM_MAX_MILLIVOLTS = 8191,
+    BCM_COMMIT = 1 << 30, BCM_VALID = 1 << 29, BCM_LIMIT = 0x3fff
 };
 
 static uint32_t get16(const uint8_t *p) { return p[0] | (uint32_t)p[1] << 8; }
@@ -139,5 +140,13 @@ unsigned sm8975_arc_vote(const struct Sm8975Resource *r, uint32_t min_level, uin
     }
     out->address = r->address;
     out->value = i;
+    return 1;
+}
+
+unsigned sm8975_bcm_vote(const struct Sm8975Resource *r, uint32_t average, uint32_t peak, struct Sm8975Command *out)
+{
+    if (!usable(r, SM8975_BCM) || !out || average > BCM_LIMIT || peak > BCM_LIMIT) return 0;
+    out->address = r->address;
+    out->value = BCM_COMMIT | (average || peak ? BCM_VALID : 0) | average << 14 | peak;
     return 1;
 }

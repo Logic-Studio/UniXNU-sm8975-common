@@ -65,6 +65,9 @@ int main(void)
         } else if (op == 'a') {
             const uint32_t low = word(), high = word(), level = word();
             commands(sm8975_arc_vote(&r, low, high, level, out), out);
+        } else if (op == 'b') {
+            const uint32_t average = word(), peak = word();
+            commands(sm8975_bcm_vote(&r, average, peak, out), out);
         } else {
             abort();
         }
@@ -78,7 +81,7 @@ int main(void)
         sm8975_cmd_db_find(db, 1, "a", 0) != SM8975_DB_ARGUMENT ||
         sm8975_vrm_on(0, &rail, 1000, SM8975_MODE_NONE, &out) ||
         sm8975_vrm_on(&r, 0, 1000, SM8975_MODE_NONE, &out) || sm8975_vrm_on(&r, &rail, 1000, SM8975_MODE_NONE, 0) ||
-        sm8975_vrm_off(0, &out) || sm8975_vrm_off(&r, 0) ||
+        sm8975_bcm_vote(0, 1, 1, &out) || sm8975_bcm_vote(&r, 1, 1, 0) || sm8975_vrm_off(0, &out) || sm8975_vrm_off(&r, 0) ||
         sm8975_arc_vote(0, 0, 0, 0, &out) || sm8975_arc_vote(&r, 0, 0, 0, 0)) abort();
     return ferror(stdout) || fflush(stdout);
 }

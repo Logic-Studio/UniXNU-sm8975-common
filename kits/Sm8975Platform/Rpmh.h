@@ -67,6 +67,11 @@ unsigned sm8975_vrm_off(const struct Sm8975Resource *resource, struct Sm8975Comm
 unsigned sm8975_arc_vote(const struct Sm8975Resource *resource, uint32_t min_level, uint32_t max_level,
                          uint32_t level, struct Sm8975Command *out);
 
+// Vote bandwidth in the units of the resource. Both zero drop the vote. The
+// request is committed at once, so send one resource per request.
+unsigned sm8975_bcm_vote(const struct Sm8975Resource *resource, uint32_t average, uint32_t peak,
+                         struct Sm8975Command *out);
+
 #ifdef __cplusplus
 }
 #endif

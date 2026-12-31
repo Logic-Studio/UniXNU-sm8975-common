@@ -32,10 +32,11 @@ The check uses the libfdt library shipped with dtc. CI compares 65 normalized fi
 
 ## RPMh vote encoding
 
-`kits/Sm8975Platform/Rpmh.c` looks up a named resource in a copy of the AOP command database and encodes regulator votes. It has no register access, no allocation and no board data. Submit each result as one ordered request.
+`kits/Sm8975Platform/Rpmh.c` looks up a named resource in a copy of the AOP command database and encodes regulator, power level and bandwidth votes. It has no register access, no allocation and no board data. Submit each result as one ordered request.
 
 - A lookup fails on a truncated table, a repeated name, a misaligned address, an address that disagrees with its slave record or an ambiguous ARC level list.
 - A voltage outside the board limits is refused. Enabling sends voltage, then mode, then enable. Boards must supply the limits and the regulator family for each rail.
+- A bandwidth vote above the 14-bit field is refused. Average and peak of 1 keep the clocks of a QUP wrapper on.
 - An ARC request selects the lowest sufficient level. It fails above the highest listed level instead of lowering the request.
 
 The database layout, register offsets and mode numbers were checked against the public [SM8975 kernel source](https://github.com/OnePlusOSS/android_kernel_oneplus_sm8975/tree/oneplus/sm8975_c_17.0_oneplus_16). The implementation is independent. The tests compare the kit with a separate Python model on synthetic databases.

@@ -102,6 +102,12 @@ def arc_vote(address, kind, listed, low, high, level):
     return f"1 {address:x}:{reachable[0]:x}"
 
 
+def bcm_vote(address, kind, average, peak):
+    if kind != BCM or not address or address % 4 or address >> 16 & 7 != BCM or max(average, peak) > 16383:
+        return "0"
+    return f"1 {address:x}:{(1 << 30) + (bool(average or peak) << 29) + (average << 14) + peak:x}"
+
+
 def lookup(db, name):
     raw = name.encode("latin1")
     return b"f" + struct.pack("<2I", len(db), len(raw)) + db + raw
@@ -235,6 +241,16 @@ class Rpmh(unittest.TestCase):
                         cases.append((resource(b"a", address, kind, listed, low, high, level),
                                       arc_vote(address, kind, listed, low, high, level)))
         self.assertGreater(sum(line != "0" for line in self.replay(cases)), 50)
+
+    def test_bcm(self):
+        # The minimum vote that keeps the core clocks of a QUP wrapper on.
+        self.replay([(resource(b"b", 0x50010, BCM, [], 1, 1), "1 50010:60004001"),
+                     (resource(b"b", 0x50010, BCM, [], 0, 0), "1 50010:40000000")])
+        values = (0, 1, 2, 0x1fff, 0x3fff, 0x4000, 0xffffffff)
+        cases = [(resource(b"b", address, kind, [], x, y), bcm_vote(address, kind, x, y))
+                 for address in (0, 0x50010, 0x50012, 0x40010, 0x60010) for kind in range(8)
+                 for x in values for y in values]
+        self.assertEqual(sum(line != "0" for line in self.replay(cases)), 25)
 
     def test_kernel_object(self):
         sources = sorted(KIT.glob("*.c"))
