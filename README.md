@@ -69,6 +69,14 @@ The register layout and the 3 active, 2 sleep, 2 wake and 1 fast path split come
 
 This path needs no GDSC. The [SM8975 clock driver](https://github.com/OnePlusOSS/android_kernel_oneplus_sm8975/blob/oneplus/sm8975_c_17.0_oneplus_16/drivers/clk/qcom/gcc-art.c) defines them only for PCIe, UFS and USB. The offsets for the first engine match the SM8850P values used by the [Iceland touch driver](https://github.com/UniXNU/UniXNU-iceland/blob/main/package/touch/IcelandTouchBoard.h). They have not been compared with Madrid firmware.
 
+## Pins
+
+`kits/Sm8975Platform/Tlmm.c` selects pin functions, drives and reads levels and handles edge interrupts. Some pins belong to the secure world and touching them can stop the system. A board therefore lists the pins it has traced, and any other pin is refused without an access.
+
+- An output level is latched and verified before the pin drives it. Pins shared with another processor are claimed first.
+- The detector is changed only while the interrupt is masked, and an edge latched by the change is discarded. Level triggers are not supported.
+- The kit configures the pin only. The owner handles the shared TLMM interrupt and any wake routing through the PDC.
+
 ## Kit tests
 
 Run `python3 -m unittest discover -s tests -v` with Clang and LLVM on PATH. The host builds use ASan and UBSan. The register kits run against simulated hardware that rejects illegal accesses and sequences. The arm64e objects must have no undefined symbols. No vote has been sent to hardware.
