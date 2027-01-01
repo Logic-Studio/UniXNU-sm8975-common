@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// Copyright (c) 2027, JohnsonGee
+
 // Immediate votes through the active command sets of the application RSC.
 // All register access goes through the owner's callbacks.
 #pragma once

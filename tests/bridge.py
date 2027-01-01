@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Copyright (c) 2027, JohnsonGee
+
 """Run a kit in a sanitized process and serve its register accesses from Python."""
 from pathlib import Path
 import subprocess

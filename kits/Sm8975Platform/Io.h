@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// Copyright (c) 2027, JohnsonGee
+
 // Register access supplied by the owner of a mapped block.
 #pragma once
 #include <stdbool.h>

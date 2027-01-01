@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// Copyright (c) 2027, JohnsonGee
+
 // Clocks of the serial engines behind QUP wrapper 4.
 #pragma once
 #include "Io.h"

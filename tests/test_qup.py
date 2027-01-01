@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Copyright (c) 2027, JohnsonGee
+
 """Run the QUP clock kit against a simulated clock controller."""
 from fractions import Fraction
 import random

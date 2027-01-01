@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// Copyright (c) 2027, JohnsonGee
+
 // Replays binary cases from stdin. Each database lives in an exact-size
 // allocation so the address sanitizer catches any read past its end.
 #include <stdio.h>

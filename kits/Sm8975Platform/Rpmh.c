@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// Copyright (c) 2027, JohnsonGee
+
 #include "Rpmh.h"
 
 // Header: version, magic, eight 16-byte slave records, checksum, reserved.

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// Copyright (c) 2027, JohnsonGee
+
 // Forwards every register access of a kit to the simulated device on the other
 // end of the pipe.
 #pragma once

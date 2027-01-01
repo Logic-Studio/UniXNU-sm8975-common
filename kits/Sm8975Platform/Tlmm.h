@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// Copyright (c) 2027, JohnsonGee
+
 // Pin multiplexing, levels and edge interrupts of the TLMM.
 #pragma once
 #include "Io.h"

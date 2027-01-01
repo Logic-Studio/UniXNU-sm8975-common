@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// Copyright (c) 2027, JohnsonGee
+
 #include "Rsc.h"
 
 // Major versions 3 and 4 share these offsets. DRV 2 owns eight command sets:
